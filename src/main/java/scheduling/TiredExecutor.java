@@ -29,14 +29,28 @@ public class TiredExecutor {
     }
 
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
-        // Work in progress (draft, not finished yet):
-        // while (idle.isEmpty()){
-        //     wait();
-        // }
-        // else {iter=new ArrayList.iterator;
-        //     while idle.iter
-        // }
-        throw new UnsupportedOperationException("Not implemented");
+        for (Runnable task : tasks) {
+            // 1. wait until there is an idle worker
+            while (idle.isEmpty()) {
+                wait();
+            }
+
+            // 2. choose the least tired idle worker
+            TiredThread best = idle.get(0);
+            for (TiredThread w : idle) {
+                if (w.getFatigue() < best.getFatigue()
+                        || (w.getFatigue() == best.getFatigue() && w.getWorkerId() < best.getWorkerId())) {
+                    best = w;
+                }
+            }
+
+            // 3. take him out of the idle list, count the task, give it to him
+            idle.remove(best);
+            pending++;
+            best.newTask(task);
+        }
+
+        // 4. wait until all the tasks are finished (still missing)
     }
 
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
