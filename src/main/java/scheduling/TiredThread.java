@@ -18,6 +18,7 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     private final AtomicLong timeUsed = new AtomicLong(0);
     private final AtomicLong timeIdle = new AtomicLong(0);
     private final AtomicLong idleStartTime = new AtomicLong(0);
+    private final Object submitLock = new Object();
 
     public TiredThread(int id, double fatigueFactor, TiredExecutor executor) {
         this.id = id;
@@ -48,11 +49,33 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     }
 
     public void newTask(Runnable task) throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+        if (task == null) {
+            throw new IllegalArgumentException("Task cannot be null");
+        }
+        synchronized (submitLock) {
+            if (!alive) {
+                throw new IllegalStateException("Thread is not alive");
+            }
+            busy = true;
+            try {
+                handoff.put(task);
+            } catch (InterruptedException e) {
+                busy = false;
+                throw e;
+            }
+        }
+
     }
 
     public void shutdown() throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+       synchronized (submitLock) {
+            if (!alive) {
+                return;
+            }
+            alive = false;
+            handoff.put(POISON_PILL);
+        }
+    
     }
 
     @Override
