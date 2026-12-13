@@ -1,6 +1,8 @@
 package scheduling;
 
 import java.util.List;
+import java.util.ArrayList;
+import java.util.Random;
 
 public class TiredExecutor {
     private final TiredThread[] workers;
@@ -9,16 +11,38 @@ public class TiredExecutor {
 
     private int pending;
 
+
+
     public TiredExecutor(int numThreads) {
-        throw new UnsupportedOperationException("Not implemented");
+        workers= new TiredThread[numThreads];
+        idle=new ArrayList<>();
+        pending=0;
+         Random random = new Random();
+        for (int i=0; i<numThreads; i++){
+            double factor = 0.5 + random.nextDouble();
+            workers[i]=new TiredThread(i,factor, this);
+             idle.add(workers[i]);
+        }
+        for (int i = 0; i < numThreads; i++) {
+            workers[i].start();
+        }
     }
 
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
+        // Work in progress (draft, not finished yet):
+        // while (idle.isEmpty()){
+        //     wait();
+        // }
+        // else {iter=new ArrayList.iterator;
+        //     while idle.iter
+        // }
         throw new UnsupportedOperationException("Not implemented");
     }
 
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
-        throw new UnsupportedOperationException("Not implemented");
+        idle.add(worker);
+        pending--;
+        notifyAll();
     }
 
     public void shutdown() throws InterruptedException {
@@ -26,6 +50,6 @@ public class TiredExecutor {
     }
 
     public TiredThread[] getWorkers() {
-        throw new UnsupportedOperationException("Not implemented");
+        return workers;
     }
 }
