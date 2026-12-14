@@ -11,7 +11,7 @@ public class TiredExecutor {
 
     private int pending;
 
-
+    private Throwable failure;
 
     public TiredExecutor(int numThreads) {
         workers= new TiredThread[numThreads];
@@ -29,38 +29,60 @@ public class TiredExecutor {
     }
 
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
+        synchronized (this) {
+            failure = null;
+        }
+
         for (Runnable task : tasks) {
-            // 1. wait until there is an idle worker
-            while (idle.isEmpty()) {
-                wait();
-            }
-
-            // 2. choose the least tired idle worker
-            TiredThread best = idle.get(0);
-            for (TiredThread w : idle) {
-                if (w.getFatigue() < best.getFatigue()
-                        || (w.getFatigue() == best.getFatigue() && w.getWorkerId() < best.getWorkerId())) {
-                    best = w;
+            TiredThread best;
+            synchronized (this) {
+                while (idle.isEmpty() && failure == null) {
+                    wait();
                 }
-            }
+                if (failure != null) {
+                    break;
+                }
 
-            // 3. take him out of the idle list, count the task, give it to him
-            idle.remove(best);
-            pending++;
+                best = idle.get(0);
+                for (TiredThread w : idle) {
+                    if (w.getFatigue() < best.getFatigue()
+                            || (w.getFatigue() == best.getFatigue() && w.getWorkerId() < best.getWorkerId())) {
+                        best = w;
+                    }
+                }
+
+                idle.remove(best);
+                pending++;
+            }
             best.newTask(task);
         }
 
-        // 4. wait until all the tasks are finished (still missing)
+        synchronized (this) {
+            while (pending > 0) {
+                wait();
+            }
+            if (failure != null) {
+                throw new TaskFailedException(failure);
+            }
+        }
     }
 
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
+        if (taskFailure != null && failure == null) {
+            failure = taskFailure;
+        }
         idle.add(worker);
         pending--;
         notifyAll();
     }
 
     public void shutdown() throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+        for (TiredThread worker : workers) {
+            worker.shutdown();
+        }
+        for (TiredThread worker : workers) {
+            worker.join();
+        }
     }
 
     public TiredThread[] getWorkers() {
