@@ -49,7 +49,7 @@ public final class SchedulingLog implements Closeable {
                 doneTasks.add(task);
             }
         }
-        doneTasks.sort((t1, t2) -> Long.compare(t1.getIndex(), t2.getIndex())); // lambda :-0
+        doneTasks.sort((t1, t2) -> Integer.compare(t1.getIndex(), t2.getIndex())); // lambda :-0
         for (KernelTask task : doneTasks) {
             stringBuilder.append(batch).append(",")
                     .append(epoch).append(",")
@@ -73,13 +73,13 @@ public final class SchedulingLog implements Closeable {
             throw new IllegalArgumentException("Workers cannot be null");
         }
         TiredThread[] sortedWorkers = workers.clone();
-        java.util.Arrays.sort(sortedWorkers, (w1, w2) -> Integer.compare(w1.getWorkerId(), w2.getWorkerId()));
-        double totalFatigue = 0L;
+        Arrays.sort(sortedWorkers, (w1, w2) -> Integer.compare(w1.getWorkerId(), w2.getWorkerId()));
+        double totalFatigue = 0.0;
         for (TiredThread worker : sortedWorkers) {
             totalFatigue = totalFatigue + worker.getFatigue();
         }
         double averageFatigue = totalFatigue / sortedWorkers.length;
-        double totalFatigueDeviation = 0;
+        double totalFatigueDeviation = 0.0;
         for (TiredThread worker : sortedWorkers) {
             totalFatigueDeviation = totalFatigueDeviation + Math.pow(worker.getFatigue() - averageFatigue, 2);
         }
