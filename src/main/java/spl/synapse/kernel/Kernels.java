@@ -2,6 +2,7 @@ package spl.synapse.kernel;
 
 import spl.synapse.Activation;
 import memory.SharedMatrix;
+import memory.SharedVector;
 
 public final class Kernels {
     public static final int BLOCK = 32;
@@ -11,11 +12,59 @@ public final class Kernels {
     }
 
     public static UnitRange linear(SharedMatrix a, SharedMatrix w, SharedMatrix b, SharedMatrix z) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int p = w.length();
+            int d = w.cols();
+            SharedVector bias = b.get(0);
+            for (int i = first; i <= last; i++) {
+                SharedVector aRow = a.get(i);
+                SharedVector zRow = z.get(i);
+                for (int j = 0; j < d; j++) {
+                    double sum = 0.0;
+                    for (int k = 0; k < p; k++) {
+                        sum += aRow.get(k) * w.get(k).get(j);
+                    }
+                    sum += bias.get(j);
+                    checkFinite(sum);
+                    zRow.set(j, sum);
+                }
+            }
+        };
     }
 
     public static UnitRange activate(SharedMatrix z, SharedMatrix a, Activation f, int[] argmax) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            for (int i = first; i <= last; i++) {
+                SharedVector zRow = z.get(i);
+                SharedVector aRow = a.get(i);
+                int d = zRow.length();
+
+                if (f.isElementwise()) {
+                    for (int j = 0; j < d; j++) {
+                        double value = f.apply(zRow.get(j));
+                        checkFinite(value);
+                        aRow.set(j, value);
+                    }
+                } else {
+                    double[] out = new double[d];
+                    Activation.softmaxRow(zRow.toArray(), out);
+                    for (int j = 0; j < d; j++) {
+                        checkFinite(out[j]);
+                        aRow.set(j, out[j]);
+                    }
+                }
+
+                if (argmax != null) {
+                    int best = 0;
+                    for (int j = 1; j < d; j++) {
+                        if (aRow.get(j) > aRow.get(best)) {
+                            best = j;
+                        }
+                    }
+                    argmax[i] = best;
+                }
+            }
+        };
     }
 
     public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
@@ -54,5 +103,11 @@ public final class Kernels {
 
     public static UnitRange lossCombine(SharedMatrix blocks, int numExamples, SharedMatrix epochLoss) {
         throw new UnsupportedOperationException("Not implemented");
+    }
+
+    private static void checkFinite(double value) {
+        if (!Double.isFinite(value)) {
+            throw new ArithmeticException("non-finite value");
+        }
     }
 }
