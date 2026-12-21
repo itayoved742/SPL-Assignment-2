@@ -5,7 +5,7 @@ import java.util.List;
 
 public final class Partitioner {
     private Partitioner() {
-        throw new UnsupportedOperationException("Not implemented");
+       // אין אקספשן שלא יהיו צרות אבל זה קול שהבנאי ריק
     }
 
     public static int chunkSize(int units, int numThreads) {
