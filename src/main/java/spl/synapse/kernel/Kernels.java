@@ -68,11 +68,44 @@ public final class Kernels {
     }
 
     public static UnitRange loss(SharedMatrix z, int[] labels, int offset, SharedMatrix losses) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            for (int i = first; i <= last; i++) {
+                SharedVector zRow = z.get(i);
+                int d = zRow.length();
+                double m = zRow.get(0);
+                for (int j = 1; j < d; j++) {
+                    if (zRow.get(j) > m) {
+                        m = zRow.get(j);
+                    }
+                }
+                double s = 0.0;
+                for (int j = 0; j < d; j++) {
+                    s += StrictMath.exp(zRow.get(j) - m);
+                }
+                int y = labels[offset + i];
+                double value = (m + StrictMath.log(s)) - zRow.get(y);
+                checkFinite(value);
+                losses.get(offset + i).set(0, value);
+            }
+        };
     }
 
     public static UnitRange outgrad(SharedMatrix p, int[] labels, int offset, SharedMatrix g) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int b = p.length();
+            for (int i = first; i <= last; i++) {
+                SharedVector pRow = p.get(i);
+                SharedVector gRow = g.get(i);
+                int d = pRow.length();
+                int y = labels[offset + i];
+                for (int j = 0; j < d; j++) {
+                    double target = (j == y) ? 1.0 : 0.0;
+                    double value = (pRow.get(j) - target) / b;
+                    checkFinite(value);
+                    gRow.set(j, value);
+                }
+            }
+        };
     }
 
     public static UnitRange wgrad(SharedMatrix aPrev, SharedMatrix g, SharedMatrix dW) {
