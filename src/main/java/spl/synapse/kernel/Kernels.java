@@ -76,11 +76,41 @@ public final class Kernels {
     }
 
     public static UnitRange wgrad(SharedMatrix aPrev, SharedMatrix g, SharedMatrix dW) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int b = aPrev.length();
+            int d = g.cols();
+            for (int r = first; r <= last; r++) {
+                SharedVector dWRow = dW.get(r);
+                for (int j = 0; j < d; j++) {
+                    double sum = 0.0;
+                    for (int i = 0; i < b; i++) {
+                        sum += aPrev.get(i).get(r) * g.get(i).get(j);
+                    }
+                    checkFinite(sum);
+                    dWRow.set(j, sum);
+                }
+            }
+        };
     }
 
-    public static UnitRange bgradPartial(SharedMatrix g, SharedMatrix blocks) {
-        throw new UnsupportedOperationException("Not implemented");
+   public static UnitRange bgradPartial(SharedMatrix g, SharedMatrix blocks) {
+        return (first, last) -> {
+            int b = g.length();
+            int d = g.cols();
+            for (int blk = first; blk <= last; blk++) {
+                int start = blk * BLOCK;
+                int end = Math.min(b, start + BLOCK);
+                SharedVector blockRow = blocks.get(blk);
+                for (int j = 0; j < d; j++) {
+                    double sum = 0.0;
+                    for (int i = start; i < end; i++) {
+                        sum += g.get(i).get(j);
+                    }
+                    checkFinite(sum);
+                    blockRow.set(j, sum);
+                }
+            }
+        };
     }
 
     public static UnitRange bgradCombine(SharedMatrix blocks, SharedMatrix db) {
