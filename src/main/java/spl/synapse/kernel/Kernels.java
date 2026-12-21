@@ -147,25 +147,90 @@ public final class Kernels {
     }
 
     public static UnitRange bgradCombine(SharedMatrix blocks, SharedMatrix db) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int numBlocks = blocks.length();
+            SharedVector dbRow = db.get(0);
+            for (int j = first; j <= last; j++) {
+                double sum = 0.0;
+                for (int blk = 0; blk < numBlocks; blk++) {
+                    sum += blocks.get(blk).get(j);
+                }
+                checkFinite(sum);
+                dbRow.set(j, sum);
+            }
+        };
     }
 
     public static UnitRange backprop(SharedMatrix g, SharedMatrix w, SharedMatrix zPrev, SharedMatrix aPrev,
                                      Activation fPrev, SharedMatrix gPrev) {
-        throw new UnsupportedOperationException("Not implemented");
+        
+        return (first, last) -> {
+            int p = w.length();
+            int d = w.cols();
+            for (int i = first; i <= last; i++) {
+                SharedVector gRow = g.get(i);
+                SharedVector zPrevRow = zPrev.get(i);
+                SharedVector aPrevRow = aPrev.get(i);
+                SharedVector gPrevRow = gPrev.get(i);
+                for (int k = 0; k < p; k++) {
+                    SharedVector wRow = w.get(k);
+                    double sum = 0.0;
+                    for (int j = 0; j < d; j++) {
+                        sum += gRow.get(j) * wRow.get(j);
+                    }
+                    double val = sum * fPrev.derivative(zPrevRow.get(k), aPrevRow.get(k));
+                    checkFinite(val);
+                    gPrevRow.set(k, val);
+                }
+            }
+        };
+    
     }
 
     public static UnitRange update(SharedMatrix w, SharedMatrix b, SharedMatrix dW, SharedMatrix db,
                                    double learningRate) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int p = w.length();
+            int d = w.cols();
+            for (int r = first; r <= last; r++) {
+                SharedVector paramRow = (r < p) ? w.get(r) : b.get(0);
+                SharedVector gradRow = (r < p) ? dW.get(r) : db.get(0);
+                for (int j = 0; j < d; j++) {
+                    double val = paramRow.get(j) - learningRate * gradRow.get(j);
+                    checkFinite(val);
+                    paramRow.set(j, val);
+                }
+            }
+        };
     }
 
     public static UnitRange lossPartial(SharedMatrix losses, SharedMatrix blocks) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int n = losses.length();
+            for (int blk = first; blk <= last; blk++) {
+                int start = blk * BLOCK;
+                int end = Math.min(n, start + BLOCK);
+                double sum = 0.0;
+                for (int i = start; i < end; i++) {
+                    sum += losses.get(i).get(0);
+                }
+                checkFinite(sum);
+                blocks.get(blk).set(0, sum);
+            }
+        };
     }
 
     public static UnitRange lossCombine(SharedMatrix blocks, int numExamples, SharedMatrix epochLoss) {
-        throw new UnsupportedOperationException("Not implemented");
+        return (first, last) -> {
+            int numBlocks = blocks.length();
+            double sum = 0.0;
+            for (int blk = 0; blk < numBlocks; blk++) {
+                sum += blocks.get(blk).get(0);
+            }
+            double avg = sum / numExamples;
+            checkFinite(avg);
+            epochLoss.get(0).set(0, avg);
+        };
     }
 
     private static void checkFinite(double value) {
