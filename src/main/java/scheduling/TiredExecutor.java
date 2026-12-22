@@ -14,6 +14,9 @@ public class TiredExecutor {
     private Throwable failure;
 
     public TiredExecutor(int numThreads) {
+        if (numThreads < 1) {
+    throw new IllegalArgumentException("numThreads must be >= 1"); //זה
+}
         workers= new TiredThread[numThreads];
         idle=new ArrayList<>();
         pending=0;
@@ -32,6 +35,14 @@ public class TiredExecutor {
         synchronized (this) {
             failure = null;
         }
+        if (tasks == null) {
+    throw new IllegalArgumentException("tasks cannot be null");
+}
+for (Runnable task : tasks) {
+    if (task == null) {
+        throw new IllegalArgumentException("task cannot be null"); //ושתי הבדיקות האלה
+    }
+}
 
         for (Runnable task : tasks) {
             TiredThread best;
