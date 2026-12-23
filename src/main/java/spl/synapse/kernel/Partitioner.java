@@ -5,7 +5,6 @@ import java.util.List;
 
 public final class Partitioner {
     private Partitioner() {
-       // אין אקספשן שלא יהיו צרות אבל זה קול שהבנאי ריק
     }
 
     public static int chunkSize(int units, int numThreads) {

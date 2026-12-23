@@ -49,7 +49,7 @@ public final class SchedulingLog implements Closeable {
                 doneTasks.add(task);
             }
         }
-        doneTasks.sort((t1, t2) -> Integer.compare(t1.getIndex(), t2.getIndex())); // lambda :-0
+        doneTasks.sort((t1, t2) -> Integer.compare(t1.getIndex(), t2.getIndex()));
         for (KernelTask task : doneTasks) {
             stringBuilder.append(batch).append(",")
                     .append(epoch).append(",")
