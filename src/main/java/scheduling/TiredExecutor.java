@@ -15,16 +15,16 @@ public class TiredExecutor {
 
     public TiredExecutor(int numThreads) {
         if (numThreads < 1) {
-    throw new IllegalArgumentException("numThreads must be >= 1"); //זה
-}
-        workers= new TiredThread[numThreads];
-        idle=new ArrayList<>();
-        pending=0;
-         Random random = new Random();
-        for (int i=0; i<numThreads; i++){
+            throw new IllegalArgumentException("numThreads must be >= 1");
+        }
+        workers = new TiredThread[numThreads];
+        idle = new ArrayList<>();
+        pending = 0;
+        Random random = new Random();
+        for (int i = 0; i < numThreads; i++) {
             double factor = 0.5 + random.nextDouble();
-            workers[i]=new TiredThread(i,factor, this);
-             idle.add(workers[i]);
+            workers[i] = new TiredThread(i, factor, this);
+            idle.add(workers[i]);
         }
         for (int i = 0; i < numThreads; i++) {
             workers[i].start();
@@ -36,13 +36,13 @@ public class TiredExecutor {
             failure = null;
         }
         if (tasks == null) {
-    throw new IllegalArgumentException("tasks cannot be null");
-}
-for (Runnable task : tasks) {
-    if (task == null) {
-        throw new IllegalArgumentException("task cannot be null"); //ושתי הבדיקות האלה
-    }
-}
+            throw new IllegalArgumentException("tasks cannot be null");
+        }
+        for (Runnable task : tasks) {
+            if (task == null) {
+                throw new IllegalArgumentException("task cannot be null");
+            }
+        }
 
         for (Runnable task : tasks) {
             TiredThread best;

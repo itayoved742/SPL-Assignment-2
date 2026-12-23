@@ -1,0 +1,44 @@
+{
+  "machine": {
+    "cpu": "12th Gen Intel(R) Core(TM) i5-1235U",
+    "cores": 12,
+    "os": "Ubuntu 24.04.5 LTS (Docker dev container)",
+    "java": "openjdk version \"1.8.0_514\""
+  },
+  "runs": [
+    {
+      "threads": 1,
+      "seconds": 33.496,
+      "speedup": 1,
+      "fairness": 0
+    },
+    {
+      "threads": 2,
+      "seconds": 19.996,
+      "speedup": 1.68,
+      "fairness": 410733568787412420
+    },
+    {
+      "threads": 4,
+      "seconds": 20.441,
+      "speedup": 1.64,
+      "fairness": 60870581536094536000
+    },
+    {
+      "threads": 8,
+      "seconds": 20.752,
+      "speedup": 1.61,
+      "fairness": 29007202035589250000
+    }
+  ],
+  "speedupExplanation": "The speedup is 1.68 with 2 threads and stays at about 1.6 with 4 and 8. Workers are idle in HandoffQueue.take() between tasks. A run has 7950 batches, and submitAll waits until every task of a batch has finished before the next batch starts, so each batch waits for its slowest task. Per-worker idle time grows from 2.2 s with n=1 to 6-7 s with n=8. Some batches have very few units (BGRAD-PARTIAL has 4 blocks for B=128, LOSS-PARTIAL and LOSS-COMBINE have 1-4 units), so most workers have nothing to do in them. The main limit is the hardware: the i5-1235U has only 2 performance cores, and the other 8 are slower efficiency cores. The logs show that tasks get slower as n grows: the total task time of WGRAD rises from 15.5 s with n=1 to 63.7 s with n=8, because the threads share memory bandwidth and caches and the extra threads run on the slow cores. WGRAD and LINEAR take about 80% of the work, and their tasks are short (a few rows each), so the cost of handing over each task also adds up.",
+  "determinism": "cmp of the outputs of digits_train.json with n=1 and n=8 printed nothing: the files are identical. The output does not depend on n because: (1) every output value is written by exactly one task, so the partition only decides who computes a value, not how; (2) inside a kernel every sum uses one double accumulator that starts at 0.0 and adds the terms in increasing index order (LINEAR adds a_ik*w_kj for k = 0, 1, ... and then b_j; WGRAD adds over i = 0, 1, ...; softmax and the loss add over j in order after subtracting the row maximum); (3) sums over the examples of a batch (the bias gradient and the epoch loss) are computed in fixed blocks of 32 rows whose boundaries do not depend on n: BGRAD-PARTIAL and LOSS-PARTIAL sum each block in one task, and BGRAD-COMBINE and LOSS-COMBINE add the block sums in block order; (4) exp and log use StrictMath; (5) the main thread submits the batches in a fixed order, and submitAll returns only when the whole batch is done, so every kernel reads fully written inputs.",
+  "visibility": "The values written by the tasks of batch k become visible to the tasks of batch k+1 through a chain of monitor unlock/lock pairs. A worker writes its values in task.run() and then calls TiredExecutor.taskCompleted, which is synchronized on the executor. The main thread waits in submitAll inside synchronized (this) until pending == 0, so it locks the executor monitor after every worker of batch k has released it in taskCompleted. An unlock happens-before every later lock of the same monitor, so the main thread sees all the writes of batch k. For batch k+1 the main thread calls newTask, which calls HandoffQueue.put, synchronized on that worker's queue. The worker receives the task in HandoffQueue.take, synchronized on the same queue, so put happens-before take. By transitivity (program order plus these two edges), every write of batch k happens-before every read in batch k+1, even when another worker made the write. The synchronized blocks that create this are taskCompleted, the final synchronized (this) block of submitAll, and HandoffQueue.put and take. This is why the kernels need no locks or volatile fields.",
+  "raceCondition": {
+    "file": "src/main/java/scheduling/TiredExecutor.java",
+    "line": 81,
+    "interleaving": "If taskCompleted were not synchronized, two workers could finish at the same time with pending == 2. Worker A reads pending (2), worker B reads pending (2), A writes 1, B writes 1. One decrement is lost, so pending stays at 1 although no task is running, and submitAll waits in while (pending > 0) forever. In the same way the two idle.add calls on the ArrayList could run together: both write to the same slot, one worker disappears from the idle list and never gets a task again, or the list is corrupted. Without the lock, the main thread could also miss the notifyAll and sleep forever (a lost wakeup), because the check of pending and the wait would not be atomic with the update."
+  },
+  "sharedTensors": "Every matrix is a SharedMatrix of SharedVector rows. Each SharedVector has a unique id taken from a global AtomicLong and its own ReentrantReadWriteLock. The kernels do not lock: their safety comes from how a batch is built. In one batch, each task writes only its own rows (or its own blocks or columns) of the output matrix, and it reads only matrices that no task of the same batch writes. For example, LINEAR reads A, W and b and writes Z. Batches are separated by submitAll, which waits for all tasks, so no task reads a value while it is being written. toArray takes the read lock of one row. readRowMajor, which reads a whole matrix, takes the read locks of all its rows in increasing id order and releases them in a finally block. The tensors cannot cause a deadlock: the kernels hold no locks, no thread waits for another lock while holding a row lock except in readRowMajor, and there all threads take the locks in the same global id order, so a cycle of waiting threads cannot form.",
+  "shutdownAndCancellation": "shutdown() is not synchronized on the executor. It first calls shutdown() on every worker, which, under the worker's submitLock, sets alive = false and puts POISON_PILL into its handoff queue, and then it joins every worker. A worker that is still finishing a task must call taskCompleted, which needs the executor monitor; because shutdown does not hold that monitor while it joins, the worker can finish, take the pill and end, so join always returns. newTask and the worker's shutdown use the same submitLock and newTask checks alive, so no task can be put after the pill, and a second call to shutdown returns at once. When a task throws, TiredThread catches the Throwable and passes it to taskCompleted, which stores the first failure and calls notifyAll. submitAll then stops handing out the remaining tasks of the batch, so the idle workers stay blocked in take() and get nothing more, while tasks that already started finish and return to the idle list. submitAll waits until pending == 0 and throws TaskFailedException. The next submitAll resets failure, so the executor keeps working."
+}
