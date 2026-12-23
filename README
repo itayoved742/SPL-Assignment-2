@@ -1,0 +1,31 @@
+SPL Assignment 2: Synapse
+
+Students:
+Shai Barak, ID 212175202
+Itay Oved, ID 322613027
+
+Submission date: 24.12.2026
+
+Who wrote most of the code in each class:
+
+scheduling.HandoffQueue        Shai Barak
+scheduling.TiredExecutor       Shai Barak
+scheduling.TiredThread         Itay Oved
+memory.SharedVector            Itay Oved
+memory.SharedMatrix            Itay Oved
+parser.Validator               Shai Barak
+parser.SchedulingLog           Itay Oved
+spl.synapse.Activation         Shai Barak
+spl.synapse.BatchRunner        Itay Oved
+spl.synapse.InferenceRunner    Shai Barak
+spl.synapse.Trainer            Itay Oved
+spl.synapse.kernel.Partitioner Shai Barak
+spl.synapse.kernel.Kernels     Itay Oved (most of it)
+  Shai Barak: linear, activate, loss, outgrad
+  Itay Oved: wgrad, bgradPartial, bgradCombine, backprop, update, lossPartial, lossCombine
+
+Unit tests:
+parser.ValidatorTest           Shai Barak
+memory.SharedMatrixTest        Shai Barak
+spl.synapse.kernel.KernelsTest Shai Barak
+scheduling.TiredExecutorTest   Itay Oved
